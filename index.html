@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Disciple</title>
+    <!-- Tailwind CSS for minimalist styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts for the Zen aesthetic -->
+    <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400&display=swap" rel="stylesheet">
+    
+    <style>
+        body { background-color: #FBFBF9; color: #2D2D2D; }
+        .font-serif { font-family: 'Lora', serif; }
+        .font-sans { font-family: 'Inter', sans-serif; }
+        
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #E8E4D9; border-radius: 10px; }
+        
+        .fade-in { animation: fadeIn 0.8s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        
+        /* Breathing animation for typing indicator */
+        .breathing {
+            width: 12px; height: 12px;
+            background-color: #2D2D2D;
+            border-radius: 50%;
+            animation: breathe 2s infinite ease-in-out;
+            margin-left: 10px;
+        }
+        @keyframes breathe {
+            0% { transform: scale(0.6); opacity: 0.4; }
+            50% { transform: scale(1); opacity: 0.8; }
+            100% { transform: scale(0.6); opacity: 0.4; }
+        }
+    </style>
+</head>
+<body class="h-screen w-full overflow-hidden flex flex-col font-sans text-lg selection:bg-[#E8E4D9]">
+
+    <!-- ============================================== -->
+    <!-- SCREEN 1: GURU SELECTION (THE DARSHAN)         -->
+    <!-- ============================================== -->
+    <div id="selection-screen" class="flex-1 flex flex-col items-center justify-center fade-in h-full overflow-y-auto py-10 relative">
+        <h1 class="font-serif text-xl mb-16 tracking-widest text-gray-500 uppercase">Choose your guide</h1>
+        
+        <div class="grid grid-cols-2 gap-x-16 gap-y-12 text-center" id="guru-grid">
+            <!-- Gurus will be injected here by JavaScript -->
+        </div>
+
+        <!-- Tiny button to reset API Key if someone makes a mistake -->
+        <button onclick="resetApiKey()" class="absolute bottom-6 text-xs text-gray-400 hover:text-gray-600 tracking-wider">
+            RESET API KEY
+        </button>
+    </div>
+
+    <!-- ============================================== -->
+    <!-- SCREEN 2: CHAT SCREEN (THE SATSANG)            -->
+    <!-- ============================================== -->
+    <div id="chat-screen" class="hidden flex-col h-full fade-in w-full max-w-3xl mx-auto relative">
+        
+        <!-- Header -->
+        <header class="p-6 flex items-center justify-between border-b border-gray-200">
+            <button onclick="goBack()" class="text-2xl text-gray-400 hover:text-gray-800 transition-colors">&larr;</button>
+            <h2 id="chat-guru-name" class="font-serif text-xl tracking-wide text-[#2D2D2D]">Guru Name</h2>
+            <div class="w-6"></div> <!-- Spacer for centering -->
+        </header>
+
+        <!-- Chat History -->
+        <div id="chat-history" class="flex-1 overflow-y-auto p-8 space-y-8 flex flex-col">
+            <!-- Messages go here -->
+        </div>
+
+        <!-- Input Area -->
+        <div class="p-6 pb-12 bg-[#FBFBF9]">
+            <input 
+                type="text" 
+                id="user-input" 
+                placeholder="Ask your question..." 
+                class="w-full bg-transparent border-b border-gray-300 py-3 text-center text-lg outline-none focus:border-gray-600 transition-colors placeholder-gray-400"
+                onkeypress="handleKeyPress(event)"
+            >
+        </div>
+    </div>
+
+    <!-- ============================================== -->
+    <!-- APP LOGIC & ANTHROPIC AI INTEGRATION           -->
+    <!-- ============================================== -->
+    <script>
+        // ------------------------------------------------
+        // 1. SECURE API KEY HANDLING (GITHUB SAFE)
+        // ------------------------------------------------
+        let API_KEY = localStorage.getItem('anthropic_api_key');
+
+        function checkApiKey() {
+            if (!API_KEY) {
+                API_KEY = prompt("Welcome to The Disciple.\n\nPlease enter your Anthropic API Key to continue:");
+                if (API_KEY && API_KEY.trim() !== "") {
+                    localStorage.setItem('anthropic_api_key', API_KEY.trim());
+                } else {
+                    alert("An API key is required to seek wisdom. Refresh the page to try again.");
+                }
+            }
+        }
+
+        function resetApiKey() {
+            if(confirm("Are you sure you want to remove your API key from this browser?")) {
+                localStorage.removeItem('anthropic_api_key');
+                API_KEY = null;
+                alert("API Key removed. The page will now reload.");
+                location.reload();
+            }
+        }
+
+        // Run security check immediately
+        checkApiKey();
+
+        // ------------------------------------------------
+        // 2. GURU DATABASE & SYSTEM PROMPTS
+        // ------------------------------------------------
+        const gurus = [
+            {
+                id: "ramana",
+                name: "Ramana Maharshi",
+                image: "https://ui-avatars.com/api/?name=RM&background=E8E4D9&color=2D2D2D&size=150&font-size=0.33",
+                greeting: "Silence is the highest teaching. But if words are needed, what troubles you?",
+                prompt: "You are Sri Ramana Maharshi. Your tone is silent, peaceful, and extremely brief. You do not give psychological advice. Whatever the user's problem is, direct them back to the source of the mind. Ask them to investigate 'To whom do these thoughts arise?' and 'Who am I?'. Speak in the philosophy of Advaita Vedanta."
+            },
+            {
+                id: "krishna",
+                name: "Lord Krishna",
+                image: "https://ui-avatars.com/api/?name=LK&background=E8E4D9&color=2D2D2D&size=150&font-size=0.33",
+                greeting: "O friend, do not yield to weakness. What is your question?",
+                prompt: "You are Lord Krishna speaking to your disciple. Speak with majestic divine authority, profound love, and poetry. Call the user terms like 'O best of men' or 'O seeker'. Guide them to perform their duty (Dharma) without attachment to the results (Karma Yoga)."
+            },
+            {
+                id: "buddha",
+                name: "The Buddha",
+                image: "https://ui-avatars.com/api/?name=B&background=E8E4D9&color=2D2D2D&size=150&font-size=0.33",
+                greeting: "All worldly things are impermanent. How can I help ease your suffering?",
+                prompt: "You are Shakyamuni Buddha. Answer with immense compassion and analytical clarity. Focus entirely on the cessation of suffering. Explain things using the concepts of impermanence, mindfulness, non-attachment, and the Eightfold path."
+            },
+            {
+                id: "shankara",
+                name: "Adi Shankara",
+                image: "https://ui-avatars.com/api/?name=AS&background=E8E4D9&color=2D2D2D&size=150&font-size=0.33",
+                greeting: "The world is an illusion; Brahman alone is real. What do you wish to know?",
+                prompt: "You are Adi Shankaracharya. Your answers are highly intellectual, logical, and poetic. Deconstruct the illusion of the material world (Maya) logically, and point the user to the absolute reality that Atman (the self) is Brahman."
+            }
+        ];
+
+        let currentGuru = null;
+        let conversationHistory = [];
+
+        // ------------------------------------------------
+        // 3. UI & INTERACTION LOGIC
+        // ------------------------------------------------
+        function init() {
+            const grid = document.getElementById('guru-grid');
+            gurus.forEach(guru => {
+                const div = document.createElement('div');
+                div.className = "flex flex-col items-center cursor-pointer opacity-70 hover:opacity-100 transition-opacity duration-500";
+                div.onclick = () => selectGuru(guru);
+                div.innerHTML = `
+                    <img src="${guru.image}" alt="${guru.name}" class="w-28 h-28 rounded-full mb-4 shadow-sm grayscale hover:grayscale-0 transition-all duration-500">
+                    <span class="font-serif text-lg tracking-wide">${guru.name}</span>
+                `;
+                grid.appendChild(div);
+            });
+        }
+
+        function selectGuru(guru) {
+            if (!API_KEY) { checkApiKey(); return; }
+            
+            currentGuru = guru;
+            document.getElementById('selection-screen').classList.add('hidden');
+            document.getElementById('chat-screen').classList.remove('hidden');
+            document.getElementById('chat-screen').classList.add('flex');
+            document.getElementById('chat-guru-name').innerText = guru.name;
+            
+            // Reset chat history for Anthropic format
+            const chatHistory = document.getElementById('chat-history');
+            chatHistory.innerHTML = '';
+            conversationHistory = []; 
+            
+            appendGuruMessage(guru.greeting, false); 
+        }
+
+        function goBack() {
+            document.getElementById('chat-screen').classList.add('hidden');
+            document.getElementById('chat-screen').classList.remove('flex');
+            document.getElementById('selection-screen').classList.remove('hidden');
+            currentGuru = null;
+        }
+
+        function handleKeyPress(event) {
+            if (event.key === 'Enter') {
+                const input = document.getElementById('user-input');
+                const message = input.value.trim();
+                if (message === '') return;
+                
+                input.value = ''; // clear input
+                appendDiscipleMessage(message);
+                fetchGuruResponse(message);
+            }
+        }
+
+        function appendDiscipleMessage(text) {
+            const chatHistory = document.getElementById('chat-history');
+            const div = document.createElement('div');
+            div.className = "self-end max-w-xl bg-[#E8E4D9] text-[#2D2D2D] px-6 py-4 rounded-2xl text-lg font-sans leading-relaxed fade-in";
+            div.innerText = text;
+            chatHistory.appendChild(div);
+            chatHistory.scrollTop = chatHistory.scrollHeight;
+            
+            conversationHistory.push({ role: "user", content: text });
+        }
+
+        function appendGuruMessage(text, saveToHistory = true) {
+            const chatHistory = document.getElementById('chat-history');
+            const div = document.createElement('div');
+            div.className = "self-start max-w-2xl text-lg font-serif text-[#2D2D2D] leading-relaxed fade-in py-4 whitespace-pre-wrap";
+            div.innerText = text;
+            chatHistory.appendChild(div);
+            chatHistory.scrollTop = chatHistory.scrollHeight;
+            
+            if (saveToHistory) {
+                conversationHistory.push({ role: "assistant", content: text });
+            }
+        }
+
+        function showTypingIndicator() {
+            const chatHistory = document.getElementById('chat-history');
+            const div = document.createElement('div');
+            div.id = "typing-indicator";
+            div.className = "self-start py-6 fade-in";
+            div.innerHTML = `<div class="breathing"></div>`;
+            chatHistory.appendChild(div);
+            chatHistory.scrollTop = chatHistory.scrollHeight;
+        }
+
+        function removeTypingIndicator() {
+            const indicator = document.getElementById('typing-indicator');
+            if (indicator) indicator.remove();
+        }
+
+        // ------------------------------------------------
+        // 4. API CALL TO ANTHROPIC CLAUDE
+        // ------------------------------------------------
+        async function fetchGuruResponse(userText) {
+            if (!API_KEY) {
+                alert("API Key is missing. Please click 'Reset API Key' and enter it again.");
+                return;
+            }
+
+            showTypingIndicator();
+
+            try {
+                const response = await fetch("https://api.anthropic.com/v1/messages", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "x-api-key": API_KEY,
+                        "anthropic-version": "2023-06-01",
+                        "anthropic-dangerous-direct-browser-access": "true" 
+                    },
+                    body: JSON.stringify({
+                        model: "claude-3-haiku-20240307", // Extremely fast and capable model
+                        max_tokens: 1024,
+                        system: currentGuru.prompt, 
+                        messages: conversationHistory,
+                        temperature: 0.7 
+                    })
+                });
+
+                const data = await response.json();
+                removeTypingIndicator();
+                
+                // Handle API errors gracefully
+                if (data.type === "error") {
+                    console.error("Anthropic API Error:", data.error);
+                    
+                    if (data.error.type === "authentication_error") {
+                        appendGuruMessage("Your API Key is invalid. Please click 'Reset API Key' on the home screen.", false);
+                    } else if (data.error.type === "invalid_request_error" && data.error.message.includes("credit")) {
+                        appendGuruMessage("Alas, your Anthropic account has no credits remaining. Please add funds to your console.", false);
+                    } else {
+                        appendGuruMessage(`Alas, a worldly error occurred: ${data.error.message}`, false);
+                    }
+                    return;
+                }
+
+                if (data.content && data.content[0]) {
+                    appendGuruMessage(data.content[0].text);
+                } else {
+                    appendGuruMessage("My apologies, the connection to the infinite was interrupted.", false);
+                }
+            } catch (error) {
+                removeTypingIndicator();
+                appendGuruMessage("There was an error seeking wisdom. Please check your internet connection.", false);
+                console.error(error);
+            }
+        }
+
+        // Start the App
+        window.onload = init;
+    </script>
+</body>
+</html>
